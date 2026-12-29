@@ -132,7 +132,6 @@ int command_options( int argc, char *argv[] )
 }
 
 
-
 #include <windows.h>
 #include <Lmcons.h>  // for UNLEN
 
