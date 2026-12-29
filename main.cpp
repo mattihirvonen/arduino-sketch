@@ -1,0 +1,165 @@
+#include <iostream>
+#include <string>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <errno.h>
+#include <cstring>
+#include <unistd.h>    // getopt()
+#include <fstream>
+
+#include <chrono>      // std::this_thread::sleep_for(100ms);
+#include <thread>
+
+using namespace std;
+using namespace std::chrono_literals;
+
+
+struct build_options_t
+{
+    string sketchLocation;
+} build_options;
+
+std::string  username;
+
+
+bool is_regular_file( const std::string& path )
+{
+    struct stat st;
+    if (stat(path.c_str(), &st) != 0) return false;
+    return (st.st_mode & S_IFREG) != 0;
+}
+
+
+void print_build_options( const std::string& dir_path, const std::string& build_options )
+{
+    string    build_options_file = dir_path + "/" + build_options;
+
+    // Create an input file stream object named 'file' and open the file.
+    ifstream  file( build_options_file );
+
+    if (file.is_open())
+    {
+        string   line;              // String to store each line of the file.
+        char     sketch[256];       // Construct here sketch directory name
+        char    *c;
+
+         strncpy( sketch, build_options_file.c_str(), sizeof(sketch) );
+         c = strstr(sketch, "build.options.json");
+         c--;
+        *c = 0;                     // Truncate off filename
+         c = strstr(sketch, "/");   // WINDOWS: Find sketch name from path
+         strcpy(sketch, c+1);       // Copy only sketch directory name
+
+        // Read each line from the file and store it in the 'line' variable.
+        while (getline(file, line)) {
+        //  cout << line << endl;
+            if ( strstr(line.c_str(), "sketchLocation") ) {
+                char path [256];
+                strncpy( path, line.c_str(), sizeof(path) );
+                char *c = strstr( path, "C:\\" );
+                strcpy( path, c );
+                cout << sketch << "  " << path << "\n";
+            }
+        }
+
+        // Close the file stream once all lines have been
+        // read.
+        file.close();
+    }
+    else {
+        // Print an error message to the standard error
+        // stream if the file cannot be opened.
+        cerr << "Unable to open file!" << endl;
+    }
+}
+
+
+void scan_directory( const std::string& dir_path )
+{
+    DIR* dp = opendir(dir_path.c_str());
+    if (!dp) {
+        std::cerr << "\nError opening directory: " << dir_path << strerror(errno) << '\n';
+        return;
+    }
+
+    struct dirent* entry;
+    while ((entry = readdir(dp)) != nullptr) {
+        std::string name(entry->d_name);
+        std::string dirpath_name = dir_path + "/" + name;
+        if (is_regular_file(dirpath_name))
+        {
+            string build_options = "build.options.json";
+            if ( strstr(dirpath_name.c_str(), build_options.c_str()) ) {
+            //  std::cout << dirpath_name << " (file)\n";
+                print_build_options( dir_path, build_options );
+            }
+        }
+        else
+        {
+            if ( strstr(dirpath_name.c_str(), "/.") == 0 )
+            {
+            //  std::cout << "#" << dirpath_name << "#" << " (directory)\n\n";
+                scan_directory( dirpath_name );
+            }
+        }
+    }
+    closedir(dp);
+}
+
+
+#define DIRECTORY_SKETCES   "C:\\Users\\mattihirvonen\\AppData\\Local\\arduino\\sketches"
+#define DIRECTORY_CURRENT   "."
+
+
+int command_options( int argc, char *argv[] )
+{
+    int opt;
+    while ((opt = getopt(argc, argv, "u:")) != -1) {
+        switch (opt) {
+            case 'u':
+                username = optarg;
+                break;
+            default:
+                std::cerr << "Unknown option\n";
+                return 1;
+        }
+    }
+    // Remaining non-option arguments
+    for (int i = optind; i < argc; i++) {
+        std::cout << "Non-option argument: " << argv[i] << "\n";
+    }
+    return 0;
+}
+
+
+
+#include <windows.h>
+#include <Lmcons.h>  // for UNLEN
+
+int get_username( void )
+{
+    TCHAR UserName[UNLEN + 1];  // UNLEN is max length defined in Lmcons.h
+    DWORD size = UNLEN + 1;
+
+    if (GetUserName(UserName, &size)) {
+    //  std::wcout << L"Hello, " << UserName << L"!\\n";
+        username = UserName;
+    } else {
+        std::wcout << L"Unable to get username.\n";
+    }
+    return 0;
+}
+
+
+int main( int argc, char *argv[] )
+{
+    get_username();
+    command_options( argc, argv );
+
+    std::string  sketches = "C:\\Users\\" + username + "\\AppData\\Local\\arduino\\sketches";
+
+//  std::cout << "sketsit: " << sketches;
+
+    scan_directory( sketches );
+    return 0;
+}
