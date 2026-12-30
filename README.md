@@ -7,7 +7,8 @@ projects from Windows PC's hard disk. Directory tree to scan is
 
 There are Arduino projects as cryptic long hex SHA string sub directory names.
 **"sketches"**" directory can contain a lot of garbage data about deleted / removed Arduino projects.
-Project's' data like original source directory path read from **"build.options.json"** files.
+Project's' data like original source directory path read from **"build.options.json"** files *sketchLocation*.
+Application marks with aterix '*' zombie projects which source directory do not exist any more.
 
 This project is
 - built using CodeBlocks (v25.03) with bundled MinGW compiler tools (v14.2.0).

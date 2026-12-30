@@ -7,6 +7,9 @@
 #include <unistd.h>    // getopt()
 #include <fstream>
 
+#include <stdio.h>
+#include <sys/stat.h>  // for stat(), S_IFREG, S_IFDIR, S_ISDIR()
+
 #include <chrono>      // std::this_thread::sleep_for(100ms);
 #include <thread>
 
@@ -30,6 +33,14 @@ bool is_regular_file( const std::string& path )
     struct stat st;
     if (stat(path.c_str(), &st) != 0) return false;
     return (st.st_mode & S_IFREG) != 0;
+}
+
+
+bool is_directory( const std::string& path )
+{
+    struct stat st;
+    if (stat(path.c_str(), &st) != 0) return false;
+    return (st.st_mode & S_IFDIR) != 0;
 }
 
 
@@ -64,7 +75,9 @@ void print_build_options( const std::string& dir_path, const std::string& build_
                 strncpy( path, line.c_str(), sizeof(path) );
                 char *c = strstr( path, "C:\\" );
                 strcpy( path, c );
-                cout << sketch << "  " << path << "\n";
+
+                string zombie = is_directory( path ) ? "   " : " * ";
+                cout << sketch << zombie << path << "\n";
             }
         }
         #pragma GCC diagnostic pop
