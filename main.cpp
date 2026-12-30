@@ -10,6 +10,9 @@
 #include <chrono>      // std::this_thread::sleep_for(100ms);
 #include <thread>
 
+#define  SKETCH_ DIRECTORY  "C:\\Users\\mattihirvonen\\AppData\\Local\\arduino\\sketches"
+#define  CURRENT_DIRECTORY  "."
+
 using namespace std;
 using namespace std::chrono_literals;
 
@@ -43,6 +46,9 @@ void print_build_options( const std::string& dir_path, const std::string& build_
         char     sketch[256];       // Construct here sketch directory name
         char    *c;
 
+         // Trick for gcc -O2 and strncpy() combination
+         #pragma GCC diagnostic push
+         #pragma GCC diagnostic ignored "-Wstringop-truncation"
          strncpy( sketch, build_options_file.c_str(), sizeof(sketch) );
          c = strstr(sketch, "build.options.json");
          c--;
@@ -61,6 +67,7 @@ void print_build_options( const std::string& dir_path, const std::string& build_
                 cout << sketch << "  " << path << "\n";
             }
         }
+        #pragma GCC diagnostic pop
 
         // Close the file stream once all lines have been
         // read.
@@ -105,10 +112,6 @@ void scan_directory( const std::string& dir_path )
     }
     closedir(dp);
 }
-
-
-#define DIRECTORY_SKETCES   "C:\\Users\\mattihirvonen\\AppData\\Local\\arduino\\sketches"
-#define DIRECTORY_CURRENT   "."
 
 
 int command_options( int argc, char *argv[] )

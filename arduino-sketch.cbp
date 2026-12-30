@@ -33,7 +33,7 @@
 			</Target>
 		</Build>
 		<Compiler>
-			<Add option="-Wall" />
+			<Add option="-Wall -Wextra" />
 			<Add option="-fexceptions" />
 		</Compiler>
 		<Unit filename=".gitattributes" />
