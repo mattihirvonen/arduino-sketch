@@ -6,6 +6,9 @@
 #include <cstring>
 #include <unistd.h>    // getopt()
 #include <fstream>
+#include <algorithm>   // for std::transform
+#include <cctype>      // for std::toupper
+#include <ctype.h>     // Required for toupper()
 
 #include <stdio.h>
 #include <sys/stat.h>  // for stat(), S_IFREG, S_IFDIR, S_ISDIR()
@@ -16,6 +19,8 @@
 #define  SKETCH_ DIRECTORY  "C:\\Users\\mattihirvonen\\AppData\\Local\\arduino\\sketches"
 #define  CURRENT_DIRECTORY  "."
 
+#define  STRLEN  256
+
 using namespace std;
 using namespace std::chrono_literals;
 
@@ -24,6 +29,7 @@ struct workSpace_t
 {
     string  username;    // Current user name
     string  findStr;     // String to find from sketch directory path
+    bool    uncase;      // Flag for case insensitive find (eg. grep -i)
     int     sketches;    // Count of all find sketches in "SKETCH_DIRECTORY"
     int     zombies;     // Count of "zombie" sketches
 } workSpace;
@@ -51,9 +57,70 @@ bool is_directory( const std::string& path )
 }
 
 
+void convertToUpper( char str[] )
+{
+    int i = 0;
+    while (str[i] != '\0') {
+        str[i] = toupper((unsigned char)str[i]); // Convert to uppercase
+        i++;
+    }
+}
+
+
+char *pick_sketch( char *sketch )
+{
+    char *c = strstr(sketch, "build.options.json");
+    if (  c )
+    {
+         c--;
+        *c = 0;                     // Truncate off filename
+         c = strstr(sketch, "/");   // WINDOWS: Find sketch name from path
+         strcpy(sketch, c+1);       // Copy only sketch directory name
+    }
+    return c;
+}
+
+
+// Trick for gcc -O2 and strncpy() combination
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wstringop-truncation"
+bool find_string( const char *path, const std::string& findStr )
+{
+    char ucPath[STRLEN];
+
+    if ( ! findStr.length() ) {     // "findStr" is empty string?
+            return true;
+    }
+    strncpy( ucPath, path, sizeof(ucPath) );
+    if ( workSpace.uncase ) {
+        convertToUpper( ucPath );
+    }
+    if ( strstr(ucPath, workSpace.findStr.c_str()) ) {
+        return true;
+    }
+    return false;  // Not found
+}
+#pragma GCC diagnostic pop
+
+
+void print_sketch( const char *sketch, const char *path )
+{
+    string zombie;
+    workSpace.sketches++;
+    if ( ! is_directory(path) ) {
+        zombie = " * ";
+        workSpace.zombies++;
+    }
+    else {
+        zombie = "   ";
+    }
+    cout << sketch << zombie << path << "\n";
+}
+
+
 void print_build_options( const std::string& dir_path, const std::string& build_options )
 {
-    string    build_options_file = dir_path + "/" + build_options;
+    string  build_options_file = dir_path + "/" + build_options;
 
     // Create an input file stream object named 'file' and open the file.
     ifstream  file( build_options_file );
@@ -61,49 +128,31 @@ void print_build_options( const std::string& dir_path, const std::string& build_
     if (file.is_open())
     {
         string   line;              // String to store each line of the file.
-        char     sketch[256];       // Construct here sketch directory name
-        char    *c;
+        char     sketch[STRLEN];    // Construct here sketch directory name (SHA)
 
-         // Trick for gcc -O2 and strncpy() combination
-         #pragma GCC diagnostic push
-         #pragma GCC diagnostic ignored "-Wstringop-truncation"
-         strncpy( sketch, build_options_file.c_str(), sizeof(sketch) );
-         c = strstr(sketch, "build.options.json");
-         c--;
-        *c = 0;                     // Truncate off filename
-         c = strstr(sketch, "/");   // WINDOWS: Find sketch name from path
-         strcpy(sketch, c+1);       // Copy only sketch directory name
+        // Trick for gcc -O2 and strncpy() combination
+        #pragma GCC diagnostic push
+        #pragma GCC diagnostic ignored "-Wstringop-truncation"
+        strncpy( sketch, build_options_file.c_str(), sizeof(sketch) );  // Pick one line from text file
+        pick_sketch( sketch );                                          // Pick one SHA string from line
 
-        // Read each line from the file and store it in the 'line' variable.
         while (getline(file, line)) {
-        //  cout << line << endl;
+            //   cout << line << endl;
             if ( strstr(line.c_str(), "sketchLocation") ) {
-                char path [256];
+                char path[STRLEN];
                 strncpy( path, line.c_str(), sizeof(path) );
                 char *c = strstr( path, "C:\\" );
                 strcpy( path, c );
 
-                if ( workSpace.findStr.length() ) {
-                    if ( ! strstr(path, workSpace.findStr.c_str()) ) {
-                        continue;
-                    }
+                if ( ! find_string(path, workSpace.findStr) ) {
+                    continue;
                 }
-                string zombie;
-                workSpace.sketches++;
-                if ( ! is_directory(path) ) {
-                    zombie = " * ";
-                    workSpace.zombies++;
-                }
-                else {
-                    zombie = "   ";
-                }
-                cout << sketch << zombie << path << "\n";
+                print_sketch( sketch, path );
             }
         }
         #pragma GCC diagnostic pop
 
-        // Close the file stream once all lines have been
-        // read.
+        // Close the file stream once all lines have been read.
         file.close();
     }
     else {
@@ -150,10 +199,13 @@ void scan_directory( const std::string& dir_path )
 int command_options( int argc, char *argv[] )
 {
     int opt;
-    while ((opt = getopt(argc, argv, "f:u:")) != -1) {
+    while ((opt = getopt(argc, argv, "if:u:")) != -1) {
         switch (opt) {
+            case 'i':
+                workSpace.uncase = true;
+                break;
             case 'f':
-                workSpace.findStr  = optarg;
+                workSpace.findStr = optarg;
                 break;
             case 'u':
                 workSpace.username = optarg;
@@ -194,9 +246,10 @@ int main( int argc, char *argv[] )
     get_username();
     command_options( argc, argv );
 
+    if ( workSpace.uncase ) {
+        std::transform( workSpace.findStr.begin(), workSpace.findStr.end(), workSpace.findStr.begin(), ::toupper );
+    }
     std::string  sketches = "C:\\Users\\" + workSpace.username + "\\AppData\\Local\\arduino\\sketches";
-
-//  std::cout << "sketsit: " << sketches;
 
     scan_directory( sketches );
     std::cout << "\n" << "Status (zombies/sketches): " << workSpace.zombies << " of " << workSpace.sketches << "\n";
