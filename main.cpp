@@ -20,12 +20,19 @@ using namespace std;
 using namespace std::chrono_literals;
 
 
+struct workSpace_t
+{
+    string  username;    // Current user name
+    string  findStr;     // String to find from directory path or file name
+    int     sketches;    // Count of all find sketches in "SKETCH_DIRECTORY"
+    int     zombies;     // Count of "zombie" sketches
+} workSpace;
+
+
 struct build_options_t
 {
     string sketchLocation;
 } build_options;
-
-std::string  username;
 
 
 bool is_regular_file( const std::string& path )
@@ -76,7 +83,15 @@ void print_build_options( const std::string& dir_path, const std::string& build_
                 char *c = strstr( path, "C:\\" );
                 strcpy( path, c );
 
-                string zombie = is_directory( path ) ? "   " : " * ";
+                string zombie;
+                workSpace.sketches++;
+                if ( ! is_directory(path) ) {
+                    zombie = " * ";
+                    workSpace.zombies++;
+                }
+                else {
+                    zombie = "   ";
+                }
                 cout << sketch << zombie << path << "\n";
             }
         }
@@ -130,10 +145,13 @@ void scan_directory( const std::string& dir_path )
 int command_options( int argc, char *argv[] )
 {
     int opt;
-    while ((opt = getopt(argc, argv, "u:")) != -1) {
+    while ((opt = getopt(argc, argv, "f:u:")) != -1) {
         switch (opt) {
+            case 'f':
+                workSpace.findStr  = optarg;
+                break;
             case 'u':
-                username = optarg;
+                workSpace.username = optarg;
                 break;
             default:
                 std::cerr << "Unknown option\n";
@@ -158,7 +176,7 @@ int get_username( void )
 
     if (GetUserName(UserName, &size)) {
     //  std::wcout << L"Hello, " << UserName << L"!\\n";
-        username = UserName;
+        workSpace.username = UserName;
     } else {
         std::wcout << L"Unable to get username.\n";
     }
@@ -171,10 +189,11 @@ int main( int argc, char *argv[] )
     get_username();
     command_options( argc, argv );
 
-    std::string  sketches = "C:\\Users\\" + username + "\\AppData\\Local\\arduino\\sketches";
+    std::string  sketches = "C:\\Users\\" + workSpace.username + "\\AppData\\Local\\arduino\\sketches";
 
 //  std::cout << "sketsit: " << sketches;
 
     scan_directory( sketches );
+    std::cout << "\n" << "Status (zombies/sketches): " << workSpace.zombies << " of " << workSpace.sketches << "\n";
     return 0;
 }

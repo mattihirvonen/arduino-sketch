@@ -45,3 +45,9 @@ CodeBlocks
 - https://github.com/apps/desktop (easy way to save private projects or publish projects in github)
 - JetBrains: jIDEA and PyCharm (best visual compare for GIT commits and branches)
 - Visual Studio Code + many plugins like PIOARDUINO (Swiss Army Knife editor / IDE tool for almost everything)
+
+
+### Referances
+
+-https://electricalflux.com/mcu-general/arduino-sketchbook-structure-ide-path-management
+
