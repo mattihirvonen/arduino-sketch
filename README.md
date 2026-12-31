@@ -14,9 +14,10 @@ This project is
 - built using CodeBlocks (v25.03) with bundled MinGW compiler tools (v14.2.0).
 - built using compiler tool's default C++17 setting.
 
-Usage: *arduino-sketch.exe [-u username]*
+Usage: *arduino-sketch.exe [-u username] [-f findtext]*
 
 Where
+- **-f findtext** print only lines containing case sensitive *findtext* (grep)
 - **-u username** allow to select other than PC's default username
 
 

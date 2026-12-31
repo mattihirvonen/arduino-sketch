@@ -1,5 +1,5 @@
 #include <iostream>
-#include <string>
+#include <string>      // C++ string ops.
 #include <dirent.h>
 #include <sys/stat.h>
 #include <errno.h>
@@ -23,7 +23,7 @@ using namespace std::chrono_literals;
 struct workSpace_t
 {
     string  username;    // Current user name
-    string  findStr;     // String to find from directory path or file name
+    string  findStr;     // String to find from sketch directory path
     int     sketches;    // Count of all find sketches in "SKETCH_DIRECTORY"
     int     zombies;     // Count of "zombie" sketches
 } workSpace;
@@ -83,6 +83,11 @@ void print_build_options( const std::string& dir_path, const std::string& build_
                 char *c = strstr( path, "C:\\" );
                 strcpy( path, c );
 
+                if ( workSpace.findStr.length() ) {
+                    if ( ! strstr(path, workSpace.findStr.c_str()) ) {
+                        continue;
+                    }
+                }
                 string zombie;
                 workSpace.sketches++;
                 if ( ! is_directory(path) ) {
