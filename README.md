@@ -1,18 +1,22 @@
 # Arduino Sketch Scanner
 
-This project is command line utility to scan and list "hidden zombie" Arduino IDE/CLI
-projects from Windows PC's hard disk. Directory tree to scan is
+Every build using Arduino IDE/CLI generate or update Arduino tools work space directory into.
 
 - C:\\Users\\**username**\\AppData\\Local\\arduino\\sketches\\
 
-There are Arduino projects as cryptic long hex SHA string sub directory names.
-**"sketches"**" directory can contain a lot of garbage data about deleted / removed Arduino projects.
-Project's' data like original source directory path read from **"build.options.json"** files *sketchLocation*.
-Application marks with aterix '*' zombie projects which source directory do not exist any more.
+There are Arduino projectwork spaces as cryptic long hex SHA string sub directory names.
+**"sketches"**" directory can contain a lot of garbage data about deleted / removed Arduino (source) projects.
+
+This project is command line utility to scan and list "hidden zombie" Arduino IDE/CLI tool
+work space directories from Windows PC's hard disk.
+
+Project's' configuration data like original source directory path read from **"build.options.json"** files item *sketchLocation*.
+Application marks with asterix '*' zombie work space (SHA) directory names which source directory do not match any more to *sketchLocation*.
 
 This project is
 - built using CodeBlocks (v25.03) with bundled MinGW compiler tools (v14.2.0).
 - built using compiler tool's default C++17 setting.
+- a bit dirty mix of C++ and pure C syntax (might refactor some day in future to C++)
 
 Usage: *arduino-sketch.exe [-u username] [-i ] [-f findtext]*
 
