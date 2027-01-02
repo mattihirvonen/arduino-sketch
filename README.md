@@ -7,7 +7,7 @@ Every build using Arduino IDE/CLI generate or update Arduino tools work space di
 There are Arduino projectwork spaces as cryptic long hex SHA string sub directory names.
 **"sketches"**" directory can contain a lot of garbage data about deleted / removed Arduino (source) projects.
 
-This project is command line utility to scan and list "hidden zombie" Arduino IDE/CLI tool
+This project is command line utility to scan and list also "hidden zombie" Arduino IDE/CLI tool's'
 work space directories from Windows PC's hard disk.
 
 Project's' configuration data like original source directory path read from **"build.options.json"** files item *sketchLocation*.
@@ -24,6 +24,7 @@ Where
 - **-f findtext** print only lines containing case sensitive *findtext* (eg. grep)
 - **-i** ignore case in find (eg. grep -i)
 - **-u username** allow to select other than PC's default username
+- **-z** list only zombie project sketces
 
 
 ### CodeBlocks

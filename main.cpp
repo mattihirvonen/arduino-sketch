@@ -50,6 +50,7 @@ struct workSpace_t
 //  bool    dirSize;     // Flag to print directory size
     int     sketches;    // Count of all find sketches in "SKETCH_DIRECTORY"
     int     zombies;     // Count of "zombie" sketches
+    bool    zList;       // Flag to list only zombie sketches
     //
     string  dirOptions;  // Temp. work space
 } workSpace;
@@ -164,11 +165,14 @@ uint32_t calc_diskSize( uint32_t fileSize, uint32_t blockSize )
 
 void print_sketch( const char *sketch, const char *dirPath, dirStat_t *dirStat )
 {
-    char zombie = ' ';
+    char zombie = is_directory(dirPath) ? ' ' : '*';
+
+    if ( workSpace.zList && (zombie != '*') ) {
+         return;
+    }
     workSpace.sketches++;
-    if ( !is_directory(dirPath) ) {
-        zombie = '*';
-        workSpace.zombies++;
+    if ( workSpace.zList && (zombie == '*') ) {
+         workSpace.zombies++;
     }
 //  float  dirSize = (float) dirStat->dirSize  / 1000000.0;  // [MB]
     float diskSize = (float) dirStat->diskSize / 1000000.0;
@@ -280,10 +284,11 @@ void help( char *arg0 )
     cout << "Usage: " << arg0 << " [-h] [-u username] [-i] [-f text]" << endl;
     cout << "Where:"                                                  << endl;
     cout << endl;
-    cout << "  -h                 This help"                           << endl;
-    cout << "  -u username        Switch \"username\""                 << endl;
-    cout << "  -f text            Find \"text\" from path"             << endl;
-    cout << "  -i                 Case insensive flag for find"        << endl;
+    cout << "  -h                 This help"                          << endl;
+    cout << "  -u username        Switch \"username\""                << endl;
+    cout << "  -f text            Find \"text\" from path"            << endl;
+    cout << "  -i                 Case insensive flag for find"       << endl;
+    cout << "  -z                 List only zombie project sketces"   << endl;
     cout << endl;
     exit( 0 );
 }
@@ -291,19 +296,17 @@ void help( char *arg0 )
 int command_options( int argc, char *argv[] )
 {
     int opt;
-    while ((opt = getopt(argc, argv, "hif:u:s")) != -1) {
+    while ((opt = getopt(argc, argv, "hif:u:z")) != -1) {
         switch (opt) {
             case 'h':
                 help( argv[0] );
                 break;
+            case 'z':
+                workSpace.zList = true;
+                break;
             case 'i':
                 workSpace.unCase = true;
                 break;
-            /*
-            case 's':
-                workSpace.dirSize = true;
-                break;
-            */
             case 'f':
                 workSpace.findStr = optarg;
                 break;
