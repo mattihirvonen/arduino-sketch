@@ -9,6 +9,8 @@
 #include <algorithm>   // for std::transform
 #include <cctype>      // for std::toupper
 #include <ctype.h>     // Required for toupper()
+#include <filesystem>
+
 
 #include <stdio.h>
 #include <sys/stat.h>  // for stat(), S_IFREG, S_IFDIR, S_ISDIR()
@@ -16,20 +18,36 @@
 #include <chrono>      // std::this_thread::sleep_for(100ms);
 #include <thread>
 
+#include <windows.h>
+
 #define  SKETCH_ DIRECTORY  "C:\\Users\\mattihirvonen\\AppData\\Local\\arduino\\sketches"
 #define  CURRENT_DIRECTORY  "."
 
-#define  STRLEN  256
+#define  BLK_SIZE  4096   // NTFS block size (disk size < 16 TB)
+#define  STRLEN    256
 
-using namespace std;
-using namespace std::chrono_literals;
+using namespace  std;
+using namespace  std::filesystem;
+using namespace  std::chrono_literals;
+
+/* --------------------------------------------------------------------------------*/
+
+typedef struct
+{
+    uint64_t    dirSize;
+    uint64_t    diskSize;
+    uint32_t    blockSize;
+    uint32_t    fileCount;
+    uint32_t    dirCount;
+} dirStat_t;
 
 
 struct workSpace_t
 {
     string  username;    // Current user name
     string  findStr;     // String to find from sketch directory path
-    bool    uncase;      // Flag for case insensitive find (eg. grep -i)
+    bool    unCase;      // Flag for case insensitive find (eg. grep -i)
+    bool    dirSize;     // Flag to print directory size
     int     sketches;    // Count of all find sketches in "SKETCH_DIRECTORY"
     int     zombies;     // Count of "zombie" sketches
 } workSpace;
@@ -40,7 +58,15 @@ struct build_options_t
     string sketchLocation;
 } build_options;
 
+/* --------------------------------------------------------------------------------*/
 
+void init_dirStat( dirStat_t *dirStat )
+{
+    memset( dirStat, 0, sizeof(dirStat_t) );
+    dirStat->blockSize = BLK_SIZE;
+}
+
+/*
 bool is_regular_file( const std::string& path )
 {
     struct stat st;
@@ -55,7 +81,7 @@ bool is_directory( const std::string& path )
     if (stat(path.c_str(), &st) != 0) return false;
     return (st.st_mode & S_IFDIR) != 0;
 }
-
+*/
 
 void convertToUpper( char str[] )
 {
@@ -92,7 +118,7 @@ bool find_string( const char *path, const std::string& findStr )
             return true;
     }
     strncpy( ucPath, path, sizeof(ucPath) );
-    if ( workSpace.uncase ) {
+    if ( workSpace.unCase ) {
         convertToUpper( ucPath );
     }
     if ( strstr(ucPath, workSpace.findStr.c_str()) ) {
@@ -103,38 +129,48 @@ bool find_string( const char *path, const std::string& findStr )
 #pragma GCC diagnostic pop
 
 
-void print_sketch( const char *sketch, const char *path )
+uint32_t calc_diskSize( uint32_t fileSize, uint32_t blockSize )
+{
+    int blocks   = fileSize / blockSize;
+    int remaider = fileSize % blockSize ? blockSize : 0;
+
+    return  blocks * blockSize + remaider;
+}
+
+/* --------------------------------------------------------------------------------*/
+
+void print_sketch( const char *sketch, const char *dirPath )
 {
     string zombie;
     workSpace.sketches++;
-    if ( ! is_directory(path) ) {
+    if ( is_directory(dirPath) ) {
+        zombie = "   ";
+    }
+    else {
         zombie = " * ";
         workSpace.zombies++;
     }
-    else {
-        zombie = "   ";
-    }
-    cout << sketch << zombie << path << "\n";
+    cout << sketch << zombie << dirPath << endl;
 }
 
 
-void print_build_options( const std::string& dir_path, const std::string& build_options )
+void print_build_options_file( const std::string& dirPath, const std::string& fileName )
 {
-    string  build_options_file = dir_path + "/" + build_options;
+    string  build_options_file = dirPath + "/" + fileName;
 
     // Create an input file stream object named 'file' and open the file.
     ifstream  file( build_options_file );
 
     if (file.is_open())
     {
-        string   line;              // String to store each line of the file.
-        char     sketch[STRLEN];    // Construct here sketch directory name (SHA)
+        char    sketch[STRLEN];    // Construct here sketch directory name (SHA)
+        string  line;              // String to read each line of the file.
 
         // Trick for gcc -O2 and strncpy() combination
         #pragma GCC diagnostic push
         #pragma GCC diagnostic ignored "-Wstringop-truncation"
-        strncpy( sketch, build_options_file.c_str(), sizeof(sketch) );  // Pick one line from text file
-        pick_sketch( sketch );                                          // Pick one SHA string from line
+        strncpy( sketch, build_options_file.c_str(), sizeof(sketch) );  // Convert string to char[]
+        pick_sketch( sketch );                                          // Pick one SHA string from text line
 
         while (getline(file, line)) {
             //   cout << line << endl;
@@ -143,7 +179,9 @@ void print_build_options( const std::string& dir_path, const std::string& build_
                 strncpy( path, line.c_str(), sizeof(path) );
                 char *c = strstr( path, "C:\\" );
                 strcpy( path, c );
-
+                if ( (c = strstr(path,"\"")) ) {
+                    *c = 0;
+                }
                 if ( ! find_string(path, workSpace.findStr) ) {
                     continue;
                 }
@@ -158,51 +196,81 @@ void print_build_options( const std::string& dir_path, const std::string& build_
     else {
         // Print an error message to the standard error
         // stream if the file cannot be opened.
-        cerr << "Unable to open file!" << endl;
+        cerr << "Unable to open file: " << build_options_file << endl;
     }
 }
 
 
-void scan_directory( const std::string& dir_path )
+uint64_t scan_directory( const std::string& dirPath, dirStat_t *dirStat, int recursionLevel )
 {
-    DIR* dp = opendir(dir_path.c_str());
-    if (!dp) {
-        std::cerr << "\nError opening directory: " << dir_path << strerror(errno) << '\n';
-        return;
-    }
+    string build_options = "build.options.json";
 
+    DIR* dp = opendir(dirPath.c_str());
+    if (!dp) {
+        std::cerr << "\nError opening directory: " << dirPath << strerror(errno) << '\n';
+        return 0;
+    }
+    if ( recursionLevel == 0 ) {
+        init_dirStat( dirStat );
+    }
     struct dirent* entry;
+    std::string dirPath_name = "";
     while ((entry = readdir(dp)) != nullptr) {
         std::string name(entry->d_name);
-        std::string dirpath_name = dir_path + "/" + name;
-        if (is_regular_file(dirpath_name))
+        dirPath_name = dirPath + "/" + name;
+        if (is_regular_file(dirPath_name))
         {
-            string build_options = "build.options.json";
-            if ( strstr(dirpath_name.c_str(), build_options.c_str()) ) {
-            //  std::cout << dirpath_name << " (file)\n";
-                print_build_options( dir_path, build_options );
+            struct stat st;
+            stat( dirPath_name.c_str(), &st );
+        //  if (stat(dirPath_name.c_str(), &st) == 0 && S_ISREG(st.st_mode))
+            {
+                unsigned  fileSize  = (unsigned)st.st_size;
+            //  printf("%s: %u bytes\n", entry->d_name, fileSize);
+                dirStat->dirSize   += fileSize;
+                dirStat->diskSize  += calc_diskSize( fileSize, dirStat->blockSize );
+                dirStat->fileCount += 1;
+            }
+            if ( strstr(dirPath_name.c_str(), build_options.c_str()) ) {
+            //  std::cout << dirPath_name << " (file)\n";
+                print_build_options_file( dirPath, build_options );
             }
         }
         else
         {
-            if ( strstr(dirpath_name.c_str(), "/.") == 0 )
+            if ( strstr(dirPath_name.c_str(), "/.") == 0 )
             {
-            //  std::cout << "#" << dirpath_name << "#" << " (directory)\n\n";
-                scan_directory( dirpath_name );
+            //  std::cout << "#" << dirPath_name << "#" << " (directory)\n\n";
+                scan_directory( dirPath_name, dirStat, recursionLevel+1 );
+                dirStat->dirCount += 1;
             }
         }
     }
     closedir(dp);
+    float diskSize = (float) dirStat->diskSize / 1000000.0;
+
+    if ( workSpace.dirSize && !recursionLevel ) {
+        if ( ! workSpace.findStr.length() ) {
+            printf(" - Disk size / files: %7.3f / %d\n", diskSize, dirStat->fileCount);
+        }
+        else if ( find_string(dirPath_name.c_str(), workSpace.findStr )) {
+            printf(" - Disk size / files: %7.3f / %d\n", diskSize, dirStat->fileCount);
+        }
+    }
+    return dirStat->dirSize;
 }
 
+/* --------------------------------------------------------------------------------*/
 
 int command_options( int argc, char *argv[] )
 {
     int opt;
-    while ((opt = getopt(argc, argv, "if:u:")) != -1) {
+    while ((opt = getopt(argc, argv, "if:u:s")) != -1) {
         switch (opt) {
             case 'i':
-                workSpace.uncase = true;
+                workSpace.unCase = true;
+                break;
+            case 's':
+                workSpace.dirSize = true;
                 break;
             case 'f':
                 workSpace.findStr = optarg;
@@ -217,13 +285,12 @@ int command_options( int argc, char *argv[] )
     }
     // Remaining non-option arguments
     for (int i = optind; i < argc; i++) {
-        std::cout << "Non-option argument: " << argv[i] << "\n";
+        std::cout << "Non-option argument: " << argv[i] << endl;
     }
     return 0;
 }
 
 
-#include <windows.h>
 #include <Lmcons.h>  // for UNLEN
 
 int get_username( void )
@@ -246,12 +313,29 @@ int main( int argc, char *argv[] )
     get_username();
     command_options( argc, argv );
 
-    if ( workSpace.uncase ) {
+    if ( workSpace.unCase ) {
         std::transform( workSpace.findStr.begin(), workSpace.findStr.end(), workSpace.findStr.begin(), ::toupper );
     }
     std::string  sketches = "C:\\Users\\" + workSpace.username + "\\AppData\\Local\\arduino\\sketches";
 
-    scan_directory( sketches );
-    std::cout << "\n" << "Status (zombies/sketches): " << workSpace.zombies << " of " << workSpace.sketches << "\n";
+//  string polku = "C:\\Users\\";
+    string polku = "C:\\tmp";
+    char dirPathX[256];
+    strcpy( dirPathX, polku.c_str() );
+
+//  strcat( dirPathX, "\\EC2AF2F40BECD1C37CCC4E6B52179378" );
+//  strcpy( dirPathX, "C:\\tmp");
+
+    dirStat_t  dirStat;
+    init_dirStat( &dirStat );
+
+    scan_directory( sketches,  &dirStat, -1 );
+//  scan_directory( "C:\\tmp", &dirStat, -1 );
+
+    cout << endl;
+    cout << "- dir : " << sketches         << " : " << dirStat.fileCount << endl;
+    cout << "- koko: " << dirStat.dirSize  << " : " << dirStat.diskSize  << endl;
+
+    std::cout << "\n" << "Status (zombies/sketches): " << workSpace.zombies << " of " << workSpace.sketches << endl;
     return 0;
 }
