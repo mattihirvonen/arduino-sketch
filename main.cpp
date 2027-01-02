@@ -167,11 +167,11 @@ void print_sketch( const char *sketch, const char *dirPath, dirStat_t *dirStat )
 {
     char zombie = is_directory(dirPath) ? ' ' : '*';
 
-    if ( workSpace.zList && (zombie != '*') ) {
+    if ( (zombie != '*') && workSpace.zList ) {
          return;
     }
     workSpace.sketches++;
-    if ( workSpace.zList && (zombie == '*') ) {
+    if ( zombie == '*' ) {
          workSpace.zombies++;
     }
 //  float  dirSize = (float) dirStat->dirSize  / 1000000.0;  // [MB]
