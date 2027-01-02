@@ -319,23 +319,18 @@ int main( int argc, char *argv[] )
     }
     std::string  sketches = "C:\\Users\\" + workSpace.username + "\\AppData\\Local\\arduino\\sketches";
 
-//  string polku = "C:\\Users\\";
-    string polku = "C:\\tmp";
-    char dirPathX[256];
-    strcpy( dirPathX, polku.c_str() );
-
-//  strcat( dirPathX, "\\EC2AF2F40BECD1C37CCC4E6B52179378" );
-//  strcpy( dirPathX, "C:\\tmp");
-
     dirStat_t  dirStat;
     init_dirStat( &dirStat );
 
-    scan_directory( sketches,  &dirStat, -1 );
-//  scan_directory( "C:\\tmp", &dirStat, -1 );
-
+    #if 1
+    scan_directory( sketches, &dirStat, -1 );
+    #else
+    sketches =  "C:\\tmp";
+    scan_directory( sketches, &dirStat,  0 );
     cout << endl;
     cout << "- dir : " << sketches         << " : " << dirStat.fileCount << endl;
     cout << "- koko: " << dirStat.dirSize  << " : " << dirStat.diskSize  << endl;
+    #endif
 
     std::cout << "\n" << "Status (zombies/sketches): " << workSpace.zombies << " of " << workSpace.sketches << endl;
     return 0;
