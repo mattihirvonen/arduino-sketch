@@ -1,6 +1,6 @@
 # Arduino Sketch Scanner
 
-Every build using Arduino IDE/CLI generate or update Arduino tools work space directory into.
+Every build using Arduino IDE/CLI generate or update Arduino tools work space directory into directory tree
 
 - C:\\Users\\**username**\\AppData\\Local\\arduino\\sketches\\
 

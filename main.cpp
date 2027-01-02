@@ -62,6 +62,23 @@ struct build_options_t
 
 /* --------------------------------------------------------------------------------*/
 
+#include <Lmcons.h>  // for UNLEN
+
+int get_username( void )
+{
+    TCHAR UserName[UNLEN + 1];  // UNLEN is max length defined in Lmcons.h
+    DWORD size = UNLEN + 1;
+
+    if (GetUserName(UserName, &size)) {
+    //  std::wcout << L"Hello, " << UserName << L"!\\n";
+        workSpace.username = UserName;
+    } else {
+        std::wcout << L"Unable to get username.\n";
+    }
+    return 0;
+}
+
+
 void init_dirStat( dirStat_t *dirStat )
 {
     memset( dirStat, 0, sizeof(dirStat_t) );
@@ -257,11 +274,28 @@ uint64_t scan_directory( const std::string& dirPath, dirStat_t *dirStat, int rec
 
 /* --------------------------------------------------------------------------------*/
 
+void help( char *arg0 )
+{
+    cout << endl;
+    cout << "Usage: " << arg0 << " [-h] [-u username] [-i] [-f text]" << endl;
+    cout << "Where:"                                                  << endl;
+    cout << endl;
+    cout << "  -h                 This help"                           << endl;
+    cout << "  -u username        Switch \"username\""                 << endl;
+    cout << "  -f text            Find \"text\" from path"             << endl;
+    cout << "  -i                 Case insensive flag for find"        << endl;
+    cout << endl;
+    exit( 0 );
+}
+
 int command_options( int argc, char *argv[] )
 {
     int opt;
-    while ((opt = getopt(argc, argv, "if:u:s")) != -1) {
+    while ((opt = getopt(argc, argv, "hif:u:s")) != -1) {
         switch (opt) {
+            case 'h':
+                help( argv[0] );
+                break;
             case 'i':
                 workSpace.unCase = true;
                 break;
@@ -284,23 +318,6 @@ int command_options( int argc, char *argv[] )
     // Remaining non-option arguments
     for (int i = optind; i < argc; i++) {
         std::cout << "Non-option argument: " << argv[i] << endl;
-    }
-    return 0;
-}
-
-
-#include <Lmcons.h>  // for UNLEN
-
-int get_username( void )
-{
-    TCHAR UserName[UNLEN + 1];  // UNLEN is max length defined in Lmcons.h
-    DWORD size = UNLEN + 1;
-
-    if (GetUserName(UserName, &size)) {
-    //  std::wcout << L"Hello, " << UserName << L"!\\n";
-        workSpace.username = UserName;
-    } else {
-        std::wcout << L"Unable to get username.\n";
     }
     return 0;
 }
