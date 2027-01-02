@@ -107,26 +107,30 @@ char *pick_sketch( char *sketch )
 }
 
 
-// Trick for gcc -O2 and strncpy() combination
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wstringop-truncation"
 bool find_string( const char *path, const std::string& findStr )
 {
     char ucPath[STRLEN];
+    char ucFind[STRLEN];
 
     if ( ! findStr.length() ) {     // "findStr" is empty string?
             return true;
     }
-    strncpy( ucPath, path, sizeof(ucPath) );
+    // Trick for gcc -O2 and strncpy() combination
+    #pragma GCC diagnostic push
+    #pragma GCC diagnostic ignored "-Wstringop-truncation"
+    strncpy( ucPath, path,            sizeof(ucPath) );
+    strncpy( ucFind, findStr.c_str(), sizeof(ucPath) );
+    #pragma GCC diagnostic pop
+
     if ( workSpace.unCase ) {
         convertToUpper( ucPath );
+        convertToUpper( ucFind );
     }
-    if ( strstr(ucPath, workSpace.findStr.c_str()) ) {
+    if ( strstr(ucPath, ucFind) ) {
         return true;
     }
     return false;  // Not found
 }
-#pragma GCC diagnostic pop
 
 
 uint32_t calc_diskSize( uint32_t fileSize, uint32_t blockSize )
