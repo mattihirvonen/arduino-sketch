@@ -311,8 +311,9 @@ int get_username( void )
 int main( int argc, char *argv[] )
 {
     get_username();
-    command_options( argc, argv );
-
+    if ( command_options(argc, argv) ) {
+        return 1;
+    }
     if ( workSpace.unCase ) {
         std::transform( workSpace.findStr.begin(), workSpace.findStr.end(), workSpace.findStr.begin(), ::toupper );
     }
