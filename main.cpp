@@ -47,9 +47,11 @@ struct workSpace_t
     string  username;    // Current user name
     string  findStr;     // String to find from sketch directory path
     bool    unCase;      // Flag for case insensitive find (eg. grep -i)
-    bool    dirSize;     // Flag to print directory size
+//  bool    dirSize;     // Flag to print directory size
     int     sketches;    // Count of all find sketches in "SKETCH_DIRECTORY"
     int     zombies;     // Count of "zombie" sketches
+    //
+    string  dirOptions;  // Temp. work space
 } workSpace;
 
 
@@ -143,65 +145,61 @@ uint32_t calc_diskSize( uint32_t fileSize, uint32_t blockSize )
 
 /* --------------------------------------------------------------------------------*/
 
-void print_sketch( const char *sketch, const char *dirPath )
+void print_sketch( const char *sketch, const char *dirPath, dirStat_t *dirStat )
 {
-    string zombie;
+    char zombie = ' ';
     workSpace.sketches++;
-    if ( is_directory(dirPath) ) {
-        zombie = "   ";
-    }
-    else {
-        zombie = " * ";
+    if ( !is_directory(dirPath) ) {
+        zombie = '*';
         workSpace.zombies++;
     }
-    cout << sketch << zombie << dirPath << endl;
+//  float  dirSize = (float) dirStat->dirSize  / 1000000.0;  // [MB]
+    float diskSize = (float) dirStat->diskSize / 1000000.0;
+    printf( "%s %c%7.3f  %s\n", sketch, zombie, diskSize, dirPath );
 }
 
 
-void print_build_options_file( const std::string& dirPath, const std::string& fileName )
+void print_build_options_info( const std::string& dirPath, const std::string& fileName, dirStat_t *dirStat )
 {
     string  build_options_file = dirPath + "/" + fileName;
 
     // Create an input file stream object named 'file' and open the file.
     ifstream  file( build_options_file );
 
-    if (file.is_open())
-    {
-        char    sketch[STRLEN];    // Construct here sketch directory name (SHA)
-        string  line;              // String to read each line of the file.
-
-        // Trick for gcc -O2 and strncpy() combination
-        #pragma GCC diagnostic push
-        #pragma GCC diagnostic ignored "-Wstringop-truncation"
-        strncpy( sketch, build_options_file.c_str(), sizeof(sketch) );  // Convert string to char[]
-        pick_sketch( sketch );                                          // Pick one SHA string from text line
-
-        while (getline(file, line)) {
-            //   cout << line << endl;
-            if ( strstr(line.c_str(), "sketchLocation") ) {
-                char path[STRLEN];
-                strncpy( path, line.c_str(), sizeof(path) );
-                char *c = strstr( path, "C:\\" );
-                strcpy( path, c );
-                if ( (c = strstr(path,"\"")) ) {
-                    *c = 0;
-                }
-                if ( ! find_string(path, workSpace.findStr) ) {
-                    continue;
-                }
-                print_sketch( sketch, path );
-            }
-        }
-        #pragma GCC diagnostic pop
-
-        // Close the file stream once all lines have been read.
-        file.close();
-    }
-    else {
+    if ( ! file.is_open() ) {
         // Print an error message to the standard error
         // stream if the file cannot be opened.
         cerr << "Unable to open file: " << build_options_file << endl;
     }
+    char    sketch[STRLEN];    // Construct here sketch directory name (SHA)
+    string  line;              // String to read each line of the file.
+
+    // Trick for gcc -O2 and strncpy() combination
+    #pragma GCC diagnostic push
+    #pragma GCC diagnostic ignored "-Wstringop-truncation"
+    strncpy( sketch, build_options_file.c_str(), sizeof(sketch) );  // Convert string to char[]
+    pick_sketch( sketch );                                          // Pick one SHA string from text line
+
+    while (getline(file, line)) {
+        //   cout << line << endl;
+        if ( strstr(line.c_str(), "sketchLocation") ) {
+            char path[STRLEN];
+            strncpy( path, line.c_str(), sizeof(path) );
+            char *c = strstr( path, "C:\\" );
+            strcpy( path, c );
+            if ( (c = strstr(path,"\"")) ) {
+                *c = 0;
+            }
+            if ( ! find_string(path, workSpace.findStr) ) {
+                continue;
+            }
+            print_sketch( sketch, path, dirStat );
+        }
+    }
+    #pragma GCC diagnostic pop
+
+    // Close the file stream once all lines have been read.
+    file.close();
 }
 
 
@@ -230,13 +228,12 @@ uint64_t scan_directory( const std::string& dirPath, dirStat_t *dirStat, int rec
             {
                 unsigned  fileSize  = (unsigned)st.st_size;
             //  printf("%s: %u bytes\n", entry->d_name, fileSize);
+                dirStat->fileCount += 1;
                 dirStat->dirSize   += fileSize;
                 dirStat->diskSize  += calc_diskSize( fileSize, dirStat->blockSize );
-                dirStat->fileCount += 1;
             }
             if ( strstr(dirPath_name.c_str(), build_options.c_str()) ) {
-            //  std::cout << dirPath_name << " (file)\n";
-                print_build_options_file( dirPath, build_options );
+                workSpace.dirOptions = dirPath;
             }
         }
         else
@@ -250,15 +247,10 @@ uint64_t scan_directory( const std::string& dirPath, dirStat_t *dirStat, int rec
         }
     }
     closedir(dp);
-    float diskSize = (float) dirStat->diskSize / 1000000.0;
 
-    if ( workSpace.dirSize && !recursionLevel ) {
-        if ( ! workSpace.findStr.length() ) {
-            printf(" - Disk size / files: %7.3f / %d\n", diskSize, dirStat->fileCount);
-        }
-        else if ( find_string(dirPath_name.c_str(), workSpace.findStr )) {
-            printf(" - Disk size / files: %7.3f / %d\n", diskSize, dirStat->fileCount);
-        }
+    if ( ! recursionLevel ) {
+    //  cout << " - dirOptions: " <<  workSpace.dirOptions << endl;
+        print_build_options_info( workSpace.dirOptions, build_options, dirStat );
     }
     return dirStat->dirSize;
 }
@@ -273,9 +265,11 @@ int command_options( int argc, char *argv[] )
             case 'i':
                 workSpace.unCase = true;
                 break;
+            /*
             case 's':
                 workSpace.dirSize = true;
                 break;
+            */
             case 'f':
                 workSpace.findStr = optarg;
                 break;
